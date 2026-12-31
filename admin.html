@@ -2,11 +2,12 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gamja+Flower&family=Gowun+Batang:wght@700&family=Gowun+Dodum&family=Hi+Melody&family=Jua&family=Nanum+Pen+Script&family=Poor+Story&display=swap">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=6">
 <title>롤링페이퍼 운영자</title></head><body>
 <div id="demo" hidden>체험 모드예요. 비밀번호는 아무 글자나 넣으면 들어가져요.</div>
 <main class="wide"><header class="head"><h1>롤링페이퍼 운영자</h1></header>
 <section class="card slim" id="login" hidden><form><label for="pw"><h2>운영자 비밀번호</h2></label><input id="pw" type="password" autocomplete="current-password" required><button class="go">들어가기</button><p class="msg" role="alert"></p></form></section>
+<section class="card slim" id="nr" hidden><h2>아직 연결이 안 됐어요</h2><p style="margin-top:10px">firebase-config.js 의 연결 값이 비어 있어요. Firebase 콘솔 > 프로젝트 설정 > 내 앱에 나오는 값을 넣고 저장해 주세요. 넣은 뒤에도 이 화면이 나오면 10분쯤 뒤에 Ctrl+F5 로 새로고침해 주세요.</p></section>
 <div id="app" hidden>
 <section class="card" id="seed" hidden><div class="bar"><div><h2>처음 준비하기</h2><p class="soft" id="seedt"></p></div><button class="go" id="mk">명단과 코드 만들기</button></div></section>
 <section class="card"><div class="bar"><h2>공개 설정</h2><button id="out">나가기</button></div><form id="cf" class="grid2">
@@ -16,7 +17,7 @@
 </div></main>
 <dialog id="pv" aria-label="롤링페이퍼 미리보기" style="width:min(820px,calc(100vw - 20px))"><div class="in"><div class="row"><button id="pc">닫기</button><button class="go" id="pd">PNG 받기</button></div><div class="sheets" id="sheets"></div></div></dialog>
 <dialog id="pp" aria-labelledby="pt" style="width:min(900px,calc(100vw - 20px))"><div class="in"><div class="bar" style="margin:0"><h2 id="pt"></h2><button id="px">닫기</button></div><div class="papers" id="papers"></div></div></dialog>
-<script src="firebase-config.js"></script><script src="core.js?v=4"></script><script src="jszip.min.js"></script>
+<script src="firebase-config.js?v=6"></script><script src="core.js?v=6"></script><script src="jszip.min.js"></script>
 <script>
 let api, cfg, M = [], C = [], S = [], L = [], cur;
 const nm = id => (M.find(m => m.id === id) || { name: '(삭제됨)' }).name, to = id => L.filter(l => l.to === id);
@@ -28,13 +29,13 @@ async function load() {
   [cfg, M, C, S, L] = await Promise.all([api.config(), api.members(), api.codes(), api.allSent(), api.allLetters()]);
   const left = NAMES.filter(n => !M.some(m => m.name === n)); $('#seed').hidden = !!cfg && M.length > 0; $('#seedt').textContent = `${left.length}명: ${left.join(', ')}`;
   const c = cfg || DEF_CFG; $('#ct').value = c.title; $('#co').value = new Date(c.openAt + 9 * 36e5).toISOString().slice(0, 16); $('#cp').checked = c.pub;
-  $('#cs').textContent = !cfg ? '' : Date.now() >= cfg.openAt ? '지금 공개 중이에요. 글쓰기는 닫혀 있어요. 공개 시간을 뒤로 미루면 다시 쓸 수 있어요.' : kst(cfg.openAt) + '까지 글을 쓸 수 있고, 그때 모두 공개돼요.';
+  $('#cs').textContent = !cfg ? '' : Date.now() >= cfg.openAt ? '지금 공개 중이에요. 글쓰기는 닫혀 있어요. 공개 시간을 뒤로 미루면 다시 쓸 수 있어요.' : kst(cfg.openAt - 6e4) + '까지 글을 쓸 수 있고, ' + kst(cfg.openAt) + '에 모두 공개돼요.';
   $('#ms').textContent = `${M.length}명 · 글 ${L.length}개`;
   $('#mems').replaceChildren(...M.map(m => {
     const k = C.find(x => x.mid === m.id), w = S.filter(s => s.from === m.id), miss = M.filter(x => x.id !== m.id && !w.some(s => s.to === x.id)).map(x => x.name);
     return el('div', { class: 'mem' }, el('b', {}, m.name), el('button', { class: 'pick', title: '종이 바꾸기', 'aria-label': `${m.name} 종이 바꾸기, 지금 ${paperOf(m).n}`, onclick: () => pickPaper(m) }, el('img', { src: paperOf(m).id + '.webp', alt: '' }), el('small', {}, m.paper || NAME_PAPER[m.name] ? paperOf(m).n : '종이 고르기')), el('code', {}, k ? showCode(k.code) : '코드 없음'),
       el('span', { class: 'soft' }, `받은 글 ${to(m.id).length}개 · 쓴 글 ${w.length}개` + (miss.length ? ` · 아직: ${miss.length === M.length - 1 ? '전원' : miss.join(', ')}` : ' · 모두 작성')),
-      el('div', { class: 'row' }, k && cfg ? act('DM 문구 복사', () => copy(`${cfg.title}\n${site()}\n${m.name}님 개인 코드: ${showCode(k.code)}\n${kst(cfg.openAt)}까지 한 사람에게 하나씩 남길 수 있어요. 코드는 본인만 써 주세요.`, m.name + '님 문구를 복사했어요.')) : null,
+      el('div', { class: 'row' }, k && cfg ? act('DM 문구 복사', () => copy(`${cfg.title}\n${site()}\n${m.name}님 개인 코드: ${showCode(k.code)}\n${kst(cfg.openAt - 6e4)}까지 한 사람에게 하나씩 남길 수 있고, ${kst(cfg.openAt)}에 모두 공개돼요. 코드는 본인만 써 주세요.`, m.name + '님 문구를 복사했어요.')) : null,
         act('미리보기 · PNG', () => preview(m)),
         act('코드 새로', async () => { if (!confirm(`${m.name}님의 코드를 새로 만들까요? 예전 코드는 못 쓰게 돼요.`)) return; await api.recode(m.id, k && k.id); await load(); toast('새 코드를 만들었어요.'); }),
         act('삭제', async () => { const x = S.filter(s => s.from === m.id || s.to === m.id); if (!confirm(`${m.name}님을 명단에서 지울까요? 이 사람이 쓴 글과 받은 글 ${x.length}개도 지워지고 되돌릴 수 없어요.`)) return; await api.del([['members', m.id], ...C.filter(c => c.mid === m.id).map(c => ['codes', c.id]), ...x.flatMap(s => [['sent', s.id], ['letters', s.lid]])]); await load(); }, 'bad')));
@@ -66,5 +67,5 @@ $('#add').onsubmit = guard($('#add button'), async () => { const n = $('#an').va
 const enter = async () => { $('#login').hidden = true; $('#app').hidden = false; await load(); };
 $('#login form').onsubmit = async e => { e.preventDefault(); const b = $('#login button'); b.disabled = true; $('#login .msg').textContent = ''; try { await api.adminLogin($('#pw').value); $('#pw').value = ''; await enter(); } catch (x) { $('#login .msg').textContent = errMsg(x); } b.disabled = false; };
 $('#out').onclick = async () => { await api.logout(); location.reload(); };
-(async () => { $('#demo').hidden = !DEMO; try { api = await makeApi('admin'); if (api.isAdmin()) await enter(); else $('#login').hidden = false; } catch (e) { toast(errMsg(e)); } })();
+(async () => { if (NOT_READY) { $('#nr').hidden = false; return; } $('#demo').hidden = !DEMO; try { api = await makeApi('admin'); if (api.isAdmin()) await enter(); else $('#login').hidden = false; } catch (e) { toast(errMsg(e)); } })();
 </script></body></html>

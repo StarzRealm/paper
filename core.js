@@ -1,6 +1,6 @@
 /* 롤링페이퍼 공통: 저장소 연결 + 종이 그리기 */
 const NAMES = ['아이쓰','지구인','아롬','꼬리','나무','퍄퍄','세이','해달','와플','들레','웅덕','군','해리','주니','끄곰','볼라모트'];
-const DEF_CFG = { title: '2026 스타즈렐름 롤링페이퍼', openAt: Date.parse('2027-01-01T00:00:00+09:00'), pub: true };
+const DEF_CFG = { title: '2026 스타즈렐름 롤링페이퍼', openAt: Date.parse('2027-01-02T00:00:00+09:00'), pub: true };
 const MAXLEN = 200;
 /* 종이 그림: p01.webp ~ . 뒤에 추가만 하고 순서는 그대로 두세요. c = '○○에게' 글씨 색 */
 const PAPERS = [['얼음 오로라','#2b5a94'],['겨울 성','#3a3f58'],['숲','#4a6428'],['꿀단지 곰','#7a3f1c'],['벚꽃 등불','#8a5546'],['분홍 발바닥','#a34f55'],['흑백 달','#33373f'],['와플','#8a4b1c'],['초록 블록','#14653f'],['은빛 달','#465069'],['해와 꽃','#b4560c'],['해달 바다','#24617a'],['보라 달','#5b3b8c'],['별과 음표','#8f5528'],['푸른 별','#1f3f94'],['딸기 벚꽃','#a83a5c']].map(([n, c], i) => ({ id: 'p' + String(i + 1).padStart(2, '0'), n, c }));
@@ -22,6 +22,15 @@ const newCode = () => rid(8, ABC);
 const normCode = s => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '');
 const showCode = c => c.slice(0, 4) + '-' + c.slice(4);
 const DEMO = !firebaseConfig.apiKey;
+/* 인터넷에 올린 주소에서는 체험 모드로 열리지 않게 막기 */
+const NOT_READY = DEMO && !/^(localhost|127\.0\.0\.1|)$/.test(location.hostname);
+/* 체험 모드일 때 이 브라우저에 저장된, 같은 이름의 사람이 쓴 글 */
+function oldLetters(name) {
+  try {
+    const s = JSON.parse(localStorage.getItem('rollpaper_demo')) || {}, nm = id => ((s.members || {})[id] || {}).name;
+    return Object.values(s.sent || {}).filter(x => nm(x.from) === name && s.letters[x.lid]).map(x => ({ name: nm(x.to), ...s.letters[x.lid] }));
+  } catch (e) { return []; }
+}
 const byOrd = a => a.sort((x, y) => x.ord - y.ord);
 const kst = ms => new Date(ms).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 let toastT; function toast(m) { const t = $('#toast') || el('div', { id: 'toast', role: 'status' }); (document.querySelector('dialog[open]') || document.body).append(t); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
