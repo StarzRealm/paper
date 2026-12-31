@@ -1,0 +1,33 @@
+[롤링페이퍼 설치 방법]  환수키우기와 완전히 따로 돌아가요.
+
+1. Firebase 새 프로젝트
+   https://console.firebase.google.com > 프로젝트 추가 (이름 예: starz-paper, 애널리틱스는 꺼도 돼요)
+   * 환수키우기 프로젝트(starzrealm00)가 아니라 꼭 새로 만든 프로젝트에서 진행하세요.
+
+2. 로그인 켜기
+   Authentication > 시작하기 > 이메일/비밀번호 > 사용 설정 > 저장
+   이어서 "사용자" 탭 > 사용자 추가
+     이메일: admin@roll.paper   (그대로 넣어야 해요)
+     비밀번호: 직접 정하기       (운영자 페이지 비밀번호예요)
+
+3. 저장소와 규칙
+   Firestore Database > 데이터베이스 만들기 > 위치 asia-northeast3(서울) > 프로덕션 모드
+   "규칙" 탭 > 내용을 모두 지우고 firestore.rules 내용을 붙여 넣기 > 게시
+
+4. 연결 값 넣기
+   프로젝트 설정(톱니바퀴) > 내 앱 > 웹(</>) > 앱 등록
+   화면에 나오는 firebaseConfig = { ... } 값을 firebase-config.js 에 붙여 넣고 저장
+
+5. GitHub에 올리기
+   새 저장소(예: paper, Public) > 이 폴더의 파일을 전부 맨 위에 올리기
+   Settings > Pages > Branch: main 선택 > Save
+   주소: https://starzrealm.github.io/paper/          (모두에게 보낼 주소)
+   운영자: https://starzrealm.github.io/paper/admin.html
+
+6. 운영자 페이지에서
+   "명단과 코드 만들기" 를 한 번 누르고, 이름마다 "DM 문구 복사" 로 코드를 보내세요.
+
+[종이 바꾸기] 운영자 페이지 > 참여자 줄의 작은 종이 그림을 누르면 사람마다 고를 수 있어요.
+
+[보내기 전 확인] 코드 2개로 서로 한 글씩 써 보고, 운영자 페이지에 작성자가 맞게 나오는지 보세요.
+시험 글은 운영자 페이지에서 지우면 다시 쓸 수 있어요.

@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gamja+Flower&family=Gowun+Batang:wght@700&family=Gowun+Dodum&family=Hi+Melody&family=Jua&family=Nanum+Pen+Script&family=Poor+Story&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <title>롤링페이퍼 운영자</title></head><body>
 <div id="demo" hidden>체험 모드예요. 비밀번호는 아무 글자나 넣으면 들어가져요.</div>
 <main class="wide"><header class="head"><h1>롤링페이퍼 운영자</h1></header>
@@ -15,7 +15,8 @@
 <section class="card"><div class="bar"><h2>글과 작성자 확인</h2><div class="row"><select id="fto" aria-label="받는 사람"></select><select id="ffr" aria-label="쓴 사람"></select></div></div><div id="lets"></div></section>
 </div></main>
 <dialog id="pv" aria-label="롤링페이퍼 미리보기" style="width:min(820px,calc(100vw - 20px))"><div class="in"><div class="row"><button id="pc">닫기</button><button class="go" id="pd">PNG 받기</button></div><div class="sheets" id="sheets"></div></div></dialog>
-<script src="firebase-config.js"></script><script src="core.js"></script><script src="jszip.min.js"></script>
+<dialog id="pp" aria-labelledby="pt" style="width:min(900px,calc(100vw - 20px))"><div class="in"><div class="bar" style="margin:0"><h2 id="pt"></h2><button id="px">닫기</button></div><div class="papers" id="papers"></div></div></dialog>
+<script src="firebase-config.js"></script><script src="core.js?v=2"></script><script src="jszip.min.js"></script>
 <script>
 let api, cfg, M = [], C = [], S = [], L = [], cur;
 const nm = id => (M.find(m => m.id === id) || { name: '(삭제됨)' }).name, to = id => L.filter(l => l.to === id);
@@ -31,7 +32,7 @@ async function load() {
   $('#ms').textContent = `${M.length}명 · 글 ${L.length}개`;
   $('#mems').replaceChildren(...M.map(m => {
     const k = C.find(x => x.mid === m.id), w = S.filter(s => s.from === m.id), miss = M.filter(x => x.id !== m.id && !w.some(s => s.to === x.id)).map(x => x.name);
-    return el('div', { class: 'mem' }, el('b', {}, m.name), el('code', {}, k ? showCode(k.code) : '코드 없음'),
+    return el('div', { class: 'mem' }, el('b', {}, m.name), el('button', { class: 'pick', title: '종이 바꾸기', 'aria-label': `${m.name} 종이 바꾸기, 지금 ${paperOf(m).n}`, onclick: () => pickPaper(m) }, el('img', { src: paperOf(m).id + '.webp', alt: '' }), el('small', {}, m.paper || NAME_PAPER[m.name] ? paperOf(m).n : '종이 고르기')), el('code', {}, k ? showCode(k.code) : '코드 없음'),
       el('span', { class: 'soft' }, `받은 글 ${to(m.id).length}개 · 쓴 글 ${w.length}개` + (miss.length ? ` · 아직: ${miss.length === M.length - 1 ? '전원' : miss.join(', ')}` : ' · 모두 작성')),
       el('div', { class: 'row' }, k && cfg ? act('DM 문구 복사', () => copy(`${cfg.title}\n${site()}\n${m.name}님 개인 코드: ${showCode(k.code)}\n${kst(cfg.openAt)}까지 한 사람에게 하나씩 남길 수 있어요. 코드는 본인만 써 주세요.`, m.name + '님 문구를 복사했어요.')) : null,
         act('미리보기 · PNG', () => preview(m)),
@@ -46,11 +47,17 @@ function lets() {
   $('#lets').replaceChildren(...(r.length ? r.map(s => { const l = L.find(x => x.id === s.lid) || { text: '(내용 없음)', font: 0, color: '#333333' }, p = el('p', {}, l.text), f = fontOf(l); p.style.fontFamily = `"${f.f}"`; p.style.color = l.color;
     return el('div', { class: 'let' }, el('span', {}, nm(s.from) + ' → ' + nm(s.to)), p, act('삭제', async () => { if (!confirm('이 글을 지울까요? 되돌릴 수 없어요. 쓴 사람은 공개 전이면 다시 쓸 수 있어요.')) return; await api.del([['sent', s.id], ['letters', s.lid]]); await load(); }, 'bad')); }) : [el('p', { class: 'soft' }, '아직 글이 없어요.')]));
 }
-async function preview(m) { cur = m; await showPaper($('#sheets'), m.name, to(m.id)); $('#pv').showModal(); $('#pv').scrollTop = 0; }
+function pickPaper(m) {
+  $('#pt').textContent = m.name + '님의 종이';
+  $('#papers').replaceChildren(...PAPERS.map(p => { const who = M.filter(x => (x.paper || NAME_PAPER[x.name]) === p.id).map(x => x.name).join(', '); const b = act('', async () => { await api.setPaper(m.id, p.id); await load(); $('#pp').close(); toast(`${m.name}님 종이를 '${p.n}'(으)로 바꿨어요.`); }); b.setAttribute('aria-pressed', paperOf(m).id === p.id); b.append(el('img', { src: p.id + '.webp', alt: '' }), el('b', {}, p.n), el('small', {}, who || '아직 없음')); return b; }));
+  $('#pp').showModal();
+}
+$('#px').onclick = () => $('#pp').close();
+async function preview(m) { cur = m; await showPaper($('#sheets'), m, to(m.id)); $('#pv').showModal(); $('#pv').scrollTop = 0; }
 $('#fto').onchange = $('#ffr').onchange = lets; $('#pc').onclick = () => $('#pv').close();
-$('#pd').onclick = guard($('#pd'), async () => { for (const p of await pngsOf(cur.name, to(cur.id))) { saveBlob(p.blob, p.name); await new Promise(r => setTimeout(r, 400)); } });
+$('#pd').onclick = guard($('#pd'), async () => { for (const p of await pngsOf(cur, to(cur.id))) { saveBlob(p.blob, p.name); await new Promise(r => setTimeout(r, 400)); } });
 $('#re').onclick = guard($('#re'), async () => { await load(); toast('새로 불러왔어요.'); });
-$('#zip').onclick = guard($('#zip'), async () => { L = await api.allLetters(); const z = new JSZip(); let n = 0; for (const m of M) { toast(`그리는 중… ${++n}/${M.length}`); for (const p of await pngsOf(m.name, to(m.id))) z.file(p.name, p.blob); } saveBlob(await z.generateAsync({ type: 'blob' }), '롤링페이퍼_전체.zip'); toast('zip으로 저장했어요.'); });
+$('#zip').onclick = guard($('#zip'), async () => { L = await api.allLetters(); const z = new JSZip(); let n = 0; for (const m of M) { toast(`그리는 중… ${++n}/${M.length}`); for (const p of await pngsOf(m, to(m.id))) z.file(p.name, p.blob); } saveBlob(await z.generateAsync({ type: 'blob' }), '롤링페이퍼_전체.zip'); toast('zip으로 저장했어요.'); });
 $('#mk').onclick = guard($('#mk'), async () => { try { if (!cfg) await api.setConfig(DEF_CFG); const have = M.map(m => m.name); for (const [i, n] of NAMES.entries()) if (!have.includes(n)) { toast(`코드 만드는 중… ${i + 1}/${NAMES.length}`); await api.addMember(n, i); } toast('준비 끝! 코드를 DM으로 보내 주세요.'); } finally { await load(); if (M.length < NAMES.length) $('#seed').hidden = false; } });
 const cfgForm = openAt => ({ title: $('#ct').value.trim() || DEF_CFG.title, openAt, pub: $('#cp').checked });
 $('#cf').onsubmit = guard($('#cf .go'), async () => { await api.setConfig(cfgForm(Date.parse($('#co').value.slice(0, 16) + ':00+09:00'))); await load(); toast('저장했어요.'); });

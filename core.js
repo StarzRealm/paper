@@ -2,6 +2,11 @@
 const NAMES = ['아이쓰','지구인','아롬','꼬리','나무','퍄퍄','세이','해달','와플','들레','웅덕','군','해리','주니','끄곰','볼라모트'];
 const DEF_CFG = { title: '2026 스타즈렐름 롤링페이퍼', openAt: Date.parse('2027-01-01T00:00:00+09:00'), pub: true };
 const MAXLEN = 200;
+/* 종이 그림: p01.webp ~ . 뒤에 추가만 하고 순서는 그대로 두세요. c = '○○에게' 글씨 색 */
+const PAPERS = [['얼음 오로라','#2b5a94'],['겨울 성','#3a3f58'],['숲','#4a6428'],['꿀단지 곰','#7a3f1c'],['벚꽃 등불','#8a5546'],['분홍 발바닥','#a34f55'],['흑백 달','#33373f'],['와플','#8a4b1c'],['초록 블록','#14653f'],['은빛 달','#465069'],['해와 꽃','#b4560c'],['해달 바다','#24617a'],['보라 달','#5b3b8c'],['별과 음표','#8f5528']].map(([n, c], i) => ({ id: 'p' + String(i + 1).padStart(2, '0'), n, c }));
+/* 운영자가 고르기 전 기본 종이 */
+const NAME_PAPER = { 아이쓰: 'p01', 나무: 'p03', 와플: 'p08', 해달: 'p12' };
+const paperOf = m => PAPERS.find(p => p.id === (m.paper || NAME_PAPER[m.name])) || PAPERS[13];
 /* 순서를 바꾸면 이미 쓴 글의 폰트가 바뀌니 순서는 그대로 두세요. k = 크기 보정 */
 const FONTS = [
   { n: '개구쟁이', f: 'Gaegu', k: 1.08, w: 700 }, { n: '손글씨 펜', f: 'Nanum Pen Script', k: 1.22, w: 400 },
@@ -50,6 +55,7 @@ async function makeFire(role) {
     save: async (from, d, lid) => { if (lid) { await F.setDoc(D('letters', lid), d); return lid; } const id = rid(20, LOW), b = F.writeBatch(fs); b.set(D('letters', id), d); b.set(D('sent', from + '_' + d.to), { from, to: d.to, lid: id }); await b.commit(); return id; },
     lettersTo: m => rows(F.query(C('letters'), F.where('to', '==', m))),
     /* 운영자 */
+    setPaper: (m, paper) => F.updateDoc(D('members', m), { paper }),
     codes: () => rows(C('codes')), allSent: () => rows(C('sent')), allLetters: () => rows(C('letters')),
     addMember: async (name, ord) => { const code = newCode(), uid = await account(code), m = 'm' + rid(7, LOW), b = F.writeBatch(fs); b.set(D('members', m), { name, ord }); b.set(D('codes', uid), { mid: m, code }); await b.commit(); },
     recode: async (m, old) => { const code = newCode(), uid = await account(code), b = F.writeBatch(fs); b.set(D('codes', uid), { mid: m, code }); if (old) b.delete(D('codes', old)); await b.commit(); return code; },
@@ -72,7 +78,7 @@ function makeDemo(role) {
     mySent: async m => rows(S().sent).filter(x => x.from === m), letter: async id => S().letters[id],
     save: async (from, d, lid) => W(s => { if (opened(s) || (!lid && s.sent[from + '_' + d.to])) no(); const id = lid || rid(20, LOW); s.letters[id] = d; if (!lid) s.sent[from + '_' + d.to] = { from, to: d.to, lid: id }; return id; }),
     lettersTo: async m => { const s = S(); if (!canRead(s)) no(); return rows(s.letters).filter(x => x.to === m); },
-    codes: async () => rows(S().codes), allSent: async () => rows(S().sent), allLetters: async () => rows(S().letters),
+    setPaper: async (m, paper) => W(s => { s.members[m].paper = paper; }), codes: async () => rows(S().codes), allSent: async () => rows(S().sent), allLetters: async () => rows(S().letters),
     addMember: async (name, ord) => W(s => { const m = 'm' + rid(7, LOW); s.members[m] = { name, ord }; s.codes['u' + m] = { mid: m, code: newCode() }; }),
     recode: async (m, old) => W(s => { const code = newCode(); delete s.codes[old]; s.codes['u' + rid(6, LOW)] = { mid: m, code }; return code; }),
     del: async l => W(s => l.forEach(([c, id]) => delete s[c][id]))
@@ -81,10 +87,10 @@ function makeDemo(role) {
 const makeApi = async role => { const a = DEMO ? makeDemo(role) : await makeFire(role); await a.ready(); return a; };
 
 /* ---------- 종이 그리기 (화면과 PNG가 같은 그림) ----------
-   종이 그림 paper.png 는 원본 비율 그대로 씁니다. 숫자는 폭 1024 기준 */
-const PAPER = { w: 1024, x: 100, top: 270, bottom: 140, titleY: 185, gap: 34, col: 44, size: 32 };
-let paperImg;
-const loadPaper = () => paperImg = paperImg || new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'paper.png'; });
+   종이 그림은 원본 비율 그대로 씁니다. 숫자는 폭 1024 기준 */
+const PAPER = { w: 1024, x: 100, top: 335, bottom: 212, titleY: 185, gap: 32, col: 44, size: 31 };
+const paperImg = {};
+const loadPaper = id => paperImg[id] = paperImg[id] || new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => { delete paperImg[id]; r(null); }; i.src = id + '.webp'; });
 const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0; return h; };
 const seg = window.Intl && Intl.Segmenter ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : null;
 const chars = s => seg ? [...seg.segment(s)].map(x => x.segment) : [...s];
@@ -103,8 +109,8 @@ function wrap(g, text, w) {
 }
 const fontOf = l => FONTS[l.font] || FONTS[0];
 const cssFont = (f, px) => `${f.w} ${px}px "${f.f}", "Gowun Dodum", sans-serif`;
-async function layout(letters, name) {
-  const img = await loadPaper(), H = img ? Math.round(PAPER.w * img.naturalHeight / img.naturalWidth) : 1536;
+async function layout(letters, m) {
+  const name = m.name, paper = paperOf(m), img = await loadPaper(paper.id), H = img ? Math.round(PAPER.w * img.naturalHeight / img.naturalWidth) : 1536;
   await Promise.all([...letters.map(l => document.fonts.load(cssFont(fontOf(l), 32), l.text)), document.fonts.load('400 72px "Jua"', name + '에게')].map(p => p.catch(() => {})));
   const g = document.createElement('canvas').getContext('2d'), cw = (PAPER.w - PAPER.x * 2 - PAPER.col) / 2, room = H - PAPER.top - PAPER.bottom;
   const items = letters.slice().sort((a, b) => hash(a.id) - hash(b.id)).map(l => {
@@ -120,7 +126,7 @@ async function layout(letters, name) {
     it.x = PAPER.x + c * (cw + PAPER.col); it.y = PAPER.top + pg.y[c]; pg.y[c] += it.h + PAPER.gap; pg.items.push(it);
   }
   if (!pages.length) pages.push({ y: [0, 0], items: [] });
-  return { img, H, pages };
+  return { img, H, pages, ink: paper.c };
 }
 function fallbackPaper(g, H) {
   g.fillStyle = '#fff8e9'; g.fillRect(0, 0, 1024, H);
@@ -135,8 +141,8 @@ function drawPage(L, i, name, scale) {
   const cv = document.createElement('canvas'); cv.width = Math.round(1024 * scale); cv.height = Math.round(L.H * scale);
   const g = cv.getContext('2d'); g.scale(scale, scale); g.imageSmoothingQuality = 'high';
   if (L.img) g.drawImage(L.img, 0, 0, 1024, L.H); else fallbackPaper(g, L.H);
-  g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = '#5a2c25';
-  let px = 72; const t = name + '에게'; do g.font = `400 ${px}px "Jua", sans-serif`; while (g.measureText(t).width > 560 && (px -= 3) > 20);
+  g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = L.ink;
+  let px = 72; const t = name + '에게'; do g.font = `400 ${px}px "Jua", sans-serif`; while (g.measureText(t).width > 400 && (px -= 3) > 20);
   g.fillText(t, 512, PAPER.titleY);
   g.textAlign = 'left';
   for (const it of L.pages[i].items) {
@@ -148,10 +154,10 @@ function drawPage(L, i, name, scale) {
 }
 const pngBlob = cv => new Promise((r, j) => cv.toBlob(b => b ? r(b) : j(Error('png')), 'image/png'));
 const saveBlob = (b, n) => { const a = el('a', { href: URL.createObjectURL(b), download: n }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); };
-async function pngsOf(name, letters) { const L = await layout(letters, name), out = []; for (let i = 0; i < L.pages.length; i++) out.push({ name: `롤링페이퍼_${name.replace(/[\\/:*?"<>|]/g, '')}${L.pages.length > 1 ? '_' + (i + 1) : ''}.png`, blob: await pngBlob(drawPage(L, i, name, 1.5)) }); return out; }
+async function pngsOf(m, letters) { const name = m.name, L = await layout(letters, m), out = []; for (let i = 0; i < L.pages.length; i++) out.push({ name: `롤링페이퍼_${name.replace(/[\\/:*?"<>|]/g, '')}${L.pages.length > 1 ? '_' + (i + 1) : ''}.png`, blob: await pngBlob(drawPage(L, i, name, 1.5)) }); return out; }
 /* 화면에 종이 보여 주기: 글을 누르면 크게 */
-async function showPaper(box, name, letters, onPick) {
-  const L = await layout(letters, name); box.replaceChildren();
+async function showPaper(box, m, letters, onPick) {
+  const name = m.name, L = await layout(letters, m); box.replaceChildren();
   L.pages.forEach((p, i) => {
     const cv = drawPage(L, i, name, 1.5), pc = n => n * 100 + '%'; cv.setAttribute('aria-hidden', 'true');
     box.append(el('div', { class: 'sheet' }, cv, ...p.items.map(it => { const b = el(onPick ? 'button' : 'span', { class: onPick ? 'hit' : 'sr', 'aria-label': it.l.text, onclick: () => onPick && onPick(it.l) }); Object.assign(b.style, { left: pc((it.x - 8) / 1024), top: pc((it.y - 8) / L.H), width: pc((it.w + 16) / 1024), height: pc((it.h + 16) / L.H) }); return b; })));

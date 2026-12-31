@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gamja+Flower&family=Gowun+Batang:wght@700&family=Gowun+Dodum&family=Hi+Melody&family=Jua&family=Nanum+Pen+Script&family=Poor+Story&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <title>스타즈렐름 롤링페이퍼</title></head><body>
 <div id="demo" hidden>체험 모드예요. 글은 이 브라우저에만 저장돼요. 코드: DEMO-0001 ~ DEMO-0016</div>
 <main>
@@ -18,7 +18,7 @@
 <p class="soft">받는 사람과 다른 렐름원에게는 익명이에요. 운영자는 누가 썼는지 확인할 수 있어요.</p>
 <div class="row"><span class="soft" id="len"></span><button type="button" id="cancel">닫기</button><button class="go" id="save">남기기</button></div></form></dialog>
 <dialog id="zoom" aria-label="글 크게 보기"><div class="in"><p class="big" id="zt"></p><div class="row"><button id="zc">닫기</button></div></div></dialog>
-<script src="firebase-config.js"></script><script src="core.js"></script>
+<script src="firebase-config.js"></script><script src="core.js?v=2"></script>
 <script>
 let api, cfg, members = [], me = null, sent = {}, cur = null, font = 0, color = COLORS[0], base = '', wasOpen = null, busy = false;
 const isOpen = () => Date.now() >= cfg.openAt, nameOf = m => (members.find(x => x.id === m) || {}).name || '';
@@ -43,7 +43,7 @@ function zoom(x) { const z = $('#zt'), f = fontOf(x); z.textContent = x.text; z.
 async function openPaper(m) {
   if (busy) return; busy = true;
   for (let i = 0; ; i++) {
-    try { const l = await api.lettersTo(m.id); show('view'); await showPaper($('#sheets'), m.name, l, zoom); scrollTo(0, 0); break; }
+    try { const l = await api.lettersTo(m.id); show('view'); await showPaper($('#sheets'), m, l, zoom); scrollTo(0, 0); break; }
     catch (e) { if (/permission/.test(e.code || e.message) && i < 3) { toast('곧 열려요. 잠시만요…'); await new Promise(r => setTimeout(r, 3000)); continue; } toast(errMsg(e)); break; }
   }
   busy = false;
