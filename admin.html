@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gamja+Flower&family=Gowun+Batang:wght@700&family=Gowun+Dodum&family=Hi+Melody&family=Jua&family=Nanum+Pen+Script&family=Poor+Story&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <title>롤링페이퍼 운영자</title></head><body>
 <div id="demo" hidden>체험 모드예요. 비밀번호는 아무 글자나 넣으면 들어가져요.</div>
 <main class="wide"><header class="head"><h1>롤링페이퍼 운영자</h1></header>
@@ -16,7 +16,7 @@
 </div></main>
 <dialog id="pv" aria-label="롤링페이퍼 미리보기" style="width:min(820px,calc(100vw - 20px))"><div class="in"><div class="row"><button id="pc">닫기</button><button class="go" id="pd">PNG 받기</button></div><div class="sheets" id="sheets"></div></div></dialog>
 <dialog id="pp" aria-labelledby="pt" style="width:min(900px,calc(100vw - 20px))"><div class="in"><div class="bar" style="margin:0"><h2 id="pt"></h2><button id="px">닫기</button></div><div class="papers" id="papers"></div></div></dialog>
-<script src="firebase-config.js"></script><script src="core.js?v=3"></script><script src="jszip.min.js"></script>
+<script src="firebase-config.js"></script><script src="core.js?v=4"></script><script src="jszip.min.js"></script>
 <script>
 let api, cfg, M = [], C = [], S = [], L = [], cur;
 const nm = id => (M.find(m => m.id === id) || { name: '(삭제됨)' }).name, to = id => L.filter(l => l.to === id);
