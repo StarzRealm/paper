@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gamja+Flower&family=Gowun+Batang:wght@700&family=Gowun+Dodum&family=Hi+Melody&family=Jua&family=Nanum+Pen+Script&family=Poor+Story&display=swap">
+<link rel="stylesheet" href="style.css">
+<title>롤링페이퍼 운영자</title></head><body>
+<div id="demo" hidden>체험 모드예요. 비밀번호는 아무 글자나 넣으면 들어가져요.</div>
+<main class="wide"><header class="head"><h1>롤링페이퍼 운영자</h1></header>
+<section class="card slim" id="login" hidden><form><label for="pw"><h2>운영자 비밀번호</h2></label><input id="pw" type="password" autocomplete="current-password" required><button class="go">들어가기</button><p class="msg" role="alert"></p></form></section>
+<div id="app" hidden>
+<section class="card" id="seed" hidden><div class="bar"><div><h2>처음 준비하기</h2><p class="soft" id="seedt"></p></div><button class="go" id="mk">명단과 코드 만들기</button></div></section>
+<section class="card"><div class="bar"><h2>공개 설정</h2><button id="out">나가기</button></div><form id="cf" class="grid2">
+<label>제목<input id="ct" maxlength="40" size="26" required></label><label>공개 시간 (한국 시간)<input id="co" type="datetime-local" required></label><label class="ck"><input id="cp" type="checkbox">공개 후에는 코드 없이도 보기</label><button class="go">저장</button><button type="button" id="now">지금 공개</button></form><p class="soft" id="cs" style="margin-top:10px"></p></section>
+<section class="card"><div class="bar"><div><h2>참여자</h2><p class="soft" id="ms"></p></div><div class="row"><button id="re">새로고침</button><button class="go" id="zip">전체 PNG 받기 (zip)</button></div></div><div id="mems"></div><form id="add" class="grid2" style="margin-top:14px"><label>참여자 추가<input id="an" maxlength="20" placeholder="닉네임" required></label><button>추가</button></form></section>
+<section class="card"><div class="bar"><h2>글과 작성자 확인</h2><div class="row"><select id="fto" aria-label="받는 사람"></select><select id="ffr" aria-label="쓴 사람"></select></div></div><div id="lets"></div></section>
+</div></main>
+<dialog id="pv" aria-label="롤링페이퍼 미리보기" style="width:min(820px,calc(100vw - 20px))"><div class="in"><div class="row"><button id="pc">닫기</button><button class="go" id="pd">PNG 받기</button></div><div class="sheets" id="sheets"></div></div></dialog>
+<script src="firebase-config.js"></script><script src="core.js"></script><script src="jszip.min.js"></script>
+<script>
+let api, cfg, M = [], C = [], S = [], L = [], cur;
+const nm = id => (M.find(m => m.id === id) || { name: '(삭제됨)' }).name, to = id => L.filter(l => l.to === id);
+const site = () => new URL('./', location.href).href;
+const guard = (b, f) => async e => { if (e) e.preventDefault(); if (b.disabled) return; b.disabled = true; try { await f(); } catch (x) { console.error(x); toast(errMsg(x)); } b.disabled = false; };
+const act = (t, f, c) => { const b = el('button', { class: c || '', type: 'button' }, t); b.onclick = guard(b, f); return b; };
+const copy = async (t, m) => { try { await navigator.clipboard.writeText(t); toast(m); } catch (e) { prompt('아래 내용을 복사해 주세요.', t); } };
+async function load() {
+  [cfg, M, C, S, L] = await Promise.all([api.config(), api.members(), api.codes(), api.allSent(), api.allLetters()]);
+  const left = NAMES.filter(n => !M.some(m => m.name === n)); $('#seed').hidden = !!cfg && M.length > 0; $('#seedt').textContent = `${left.length}명: ${left.join(', ')}`;
+  const c = cfg || DEF_CFG; $('#ct').value = c.title; $('#co').value = new Date(c.openAt + 9 * 36e5).toISOString().slice(0, 16); $('#cp').checked = c.pub;
+  $('#cs').textContent = !cfg ? '' : Date.now() >= cfg.openAt ? '지금 공개 중이에요. 글쓰기는 닫혀 있어요. 공개 시간을 뒤로 미루면 다시 쓸 수 있어요.' : kst(cfg.openAt) + '까지 글을 쓸 수 있고, 그때 모두 공개돼요.';
+  $('#ms').textContent = `${M.length}명 · 글 ${L.length}개`;
+  $('#mems').replaceChildren(...M.map(m => {
+    const k = C.find(x => x.mid === m.id), w = S.filter(s => s.from === m.id), miss = M.filter(x => x.id !== m.id && !w.some(s => s.to === x.id)).map(x => x.name);
+    return el('div', { class: 'mem' }, el('b', {}, m.name), el('code', {}, k ? showCode(k.code) : '코드 없음'),
+      el('span', { class: 'soft' }, `받은 글 ${to(m.id).length}개 · 쓴 글 ${w.length}개` + (miss.length ? ` · 아직: ${miss.length === M.length - 1 ? '전원' : miss.join(', ')}` : ' · 모두 작성')),
+      el('div', { class: 'row' }, k && cfg ? act('DM 문구 복사', () => copy(`${cfg.title}\n${site()}\n${m.name}님 개인 코드: ${showCode(k.code)}\n${kst(cfg.openAt)}까지 한 사람에게 하나씩 남길 수 있어요. 코드는 본인만 써 주세요.`, m.name + '님 문구를 복사했어요.')) : null,
+        act('미리보기 · PNG', () => preview(m)),
+        act('코드 새로', async () => { if (!confirm(`${m.name}님의 코드를 새로 만들까요? 예전 코드는 못 쓰게 돼요.`)) return; await api.recode(m.id, k && k.id); await load(); toast('새 코드를 만들었어요.'); }),
+        act('삭제', async () => { const x = S.filter(s => s.from === m.id || s.to === m.id); if (!confirm(`${m.name}님을 명단에서 지울까요? 이 사람이 쓴 글과 받은 글 ${x.length}개도 지워지고 되돌릴 수 없어요.`)) return; await api.del([['members', m.id], ...C.filter(c => c.mid === m.id).map(c => ['codes', c.id]), ...x.flatMap(s => [['sent', s.id], ['letters', s.lid]])]); await load(); }, 'bad')));
+  }));
+  for (const [id, t] of [['fto', '받는 사람 전체'], ['ffr', '쓴 사람 전체']]) { const v = $('#' + id).value; $('#' + id).replaceChildren(el('option', { value: '' }, t), ...M.map(m => el('option', { value: m.id }, m.name))); $('#' + id).value = M.some(m => m.id === v) ? v : ''; }
+  lets();
+}
+function lets() {
+  const a = $('#fto').value, b = $('#ffr').value, r = S.filter(s => (!a || s.to === a) && (!b || s.from === b));
+  $('#lets').replaceChildren(...(r.length ? r.map(s => { const l = L.find(x => x.id === s.lid) || { text: '(내용 없음)', font: 0, color: '#333333' }, p = el('p', {}, l.text), f = fontOf(l); p.style.fontFamily = `"${f.f}"`; p.style.color = l.color;
+    return el('div', { class: 'let' }, el('span', {}, nm(s.from) + ' → ' + nm(s.to)), p, act('삭제', async () => { if (!confirm('이 글을 지울까요? 되돌릴 수 없어요. 쓴 사람은 공개 전이면 다시 쓸 수 있어요.')) return; await api.del([['sent', s.id], ['letters', s.lid]]); await load(); }, 'bad')); }) : [el('p', { class: 'soft' }, '아직 글이 없어요.')]));
+}
+async function preview(m) { cur = m; await showPaper($('#sheets'), m.name, to(m.id)); $('#pv').showModal(); $('#pv').scrollTop = 0; }
+$('#fto').onchange = $('#ffr').onchange = lets; $('#pc').onclick = () => $('#pv').close();
+$('#pd').onclick = guard($('#pd'), async () => { for (const p of await pngsOf(cur.name, to(cur.id))) { saveBlob(p.blob, p.name); await new Promise(r => setTimeout(r, 400)); } });
+$('#re').onclick = guard($('#re'), async () => { await load(); toast('새로 불러왔어요.'); });
+$('#zip').onclick = guard($('#zip'), async () => { L = await api.allLetters(); const z = new JSZip(); let n = 0; for (const m of M) { toast(`그리는 중… ${++n}/${M.length}`); for (const p of await pngsOf(m.name, to(m.id))) z.file(p.name, p.blob); } saveBlob(await z.generateAsync({ type: 'blob' }), '롤링페이퍼_전체.zip'); toast('zip으로 저장했어요.'); });
+$('#mk').onclick = guard($('#mk'), async () => { try { if (!cfg) await api.setConfig(DEF_CFG); const have = M.map(m => m.name); for (const [i, n] of NAMES.entries()) if (!have.includes(n)) { toast(`코드 만드는 중… ${i + 1}/${NAMES.length}`); await api.addMember(n, i); } toast('준비 끝! 코드를 DM으로 보내 주세요.'); } finally { await load(); if (M.length < NAMES.length) $('#seed').hidden = false; } });
+const cfgForm = openAt => ({ title: $('#ct').value.trim() || DEF_CFG.title, openAt, pub: $('#cp').checked });
+$('#cf').onsubmit = guard($('#cf .go'), async () => { await api.setConfig(cfgForm(Date.parse($('#co').value.slice(0, 16) + ':00+09:00'))); await load(); toast('저장했어요.'); });
+$('#now').onclick = guard($('#now'), async () => { if (!confirm('지금 모두에게 공개할까요? 글쓰기는 닫혀요.')) return; await api.setConfig(cfgForm(Date.now() - 5000)); await load(); toast('공개했어요.'); });
+$('#add').onsubmit = guard($('#add button'), async () => { const n = $('#an').value.trim(); if (!n) return; if (M.some(m => m.name === n)) return toast('이미 있는 이름이에요.'); await api.addMember(n, M.length ? Math.max(...M.map(m => m.ord)) + 1 : 0); $('#an').value = ''; await load(); });
+const enter = async () => { $('#login').hidden = true; $('#app').hidden = false; await load(); };
+$('#login form').onsubmit = async e => { e.preventDefault(); const b = $('#login button'); b.disabled = true; $('#login .msg').textContent = ''; try { await api.adminLogin($('#pw').value); $('#pw').value = ''; await enter(); } catch (x) { $('#login .msg').textContent = errMsg(x); } b.disabled = false; };
+$('#out').onclick = async () => { await api.logout(); location.reload(); };
+(async () => { $('#demo').hidden = !DEMO; try { api = await makeApi('admin'); if (api.isAdmin()) await enter(); else $('#login').hidden = false; } catch (e) { toast(errMsg(e)); } })();
+</script></body></html>

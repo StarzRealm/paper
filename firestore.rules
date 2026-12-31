@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() { return request.auth != null && request.auth.token.email == 'admin@roll.paper'; }
+    function isMember() { return request.auth != null && exists(/databases/$(database)/documents/codes/$(request.auth.uid)); }
+    function mid() { return get(/databases/$(database)/documents/codes/$(request.auth.uid)).data.mid; }
+    function cfg() { return get(/databases/$(database)/documents/config/main).data; }
+    function opened() { return request.time.toMillis() >= cfg().openAt; }
+
+    // 공개 시각 · 제목: 누구나 읽기, 운영자만 쓰기
+    match /config/main {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    // 이름 명단: 누구나 읽기, 운영자만 쓰기
+    match /members/{m} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    // 개인 코드: 운영자와 본인만
+    match /codes/{uid} {
+      allow get: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow list, write: if isAdmin();
+    }
+    // 누가 누구에게 썼는지: 쓴 본인과 운영자만 읽기. 문서 이름이 쓴사람_받는사람 이라 1명에게 1번만
+    match /sent/{id} {
+      allow read: if isAdmin() || (isMember() && resource.data.from == mid());
+      allow create: if isMember() && !opened()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'lid'])
+        && request.resource.data.from == mid()
+        && request.resource.data.to is string && request.resource.data.to != mid()
+        && id == mid() + '_' + request.resource.data.to
+        && exists(/databases/$(database)/documents/members/$(request.resource.data.to))
+        && request.resource.data.lid is string
+        && !exists(/databases/$(database)/documents/letters/$(request.resource.data.lid))
+        && getAfter(/databases/$(database)/documents/letters/$(request.resource.data.lid)).data.to == request.resource.data.to;
+      allow delete: if isAdmin();
+    }
+    // 편지 내용: 작성자 정보는 들어 있지 않음. 공개 시각 전에는 쓴 본인과 운영자만 읽기
+    match /letters/{lid} {
+      function valid() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['to', 'text', 'font', 'color']) && d.to is string
+          && d.text is string && d.text.size() >= 1 && d.text.size() <= 200
+          && d.font is int && d.font >= 0 && d.font <= 7
+          && d.color is string && d.color.matches('^#[0-9a-f]{6}$');
+      }
+      function mine(to) {
+        return isMember() && get(/databases/$(database)/documents/sent/$(mid() + '_' + to)).data.lid == lid;
+      }
+      allow get: if isAdmin() || (opened() && (cfg().pub == true || isMember())) || mine(resource.data.to);
+      allow list: if isAdmin() || (opened() && (cfg().pub == true || isMember()));
+      allow create: if isMember() && !opened() && valid()
+        && !exists(/databases/$(database)/documents/sent/$(mid() + '_' + request.resource.data.to))
+        && getAfter(/databases/$(database)/documents/sent/$(mid() + '_' + request.resource.data.to)).data.lid == lid;
+      allow update: if !opened() && valid() && request.resource.data.to == resource.data.to && mine(resource.data.to);
+      allow delete: if isAdmin();
+    }
+  }
+}

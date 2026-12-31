@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gamja+Flower&family=Gowun+Batang:wght@700&family=Gowun+Dodum&family=Hi+Melody&family=Jua&family=Nanum+Pen+Script&family=Poor+Story&display=swap">
+<link rel="stylesheet" href="style.css">
+<title>스타즈렐름 롤링페이퍼</title></head><body>
+<div id="demo" hidden>체험 모드예요. 글은 이 브라우저에만 저장돼요. 코드: DEMO-0001 ~ DEMO-0016</div>
+<main>
+<header class="head"><h1 id="title">스타즈렐름 롤링페이퍼</h1><p id="sub">불러오는 중…</p><div class="count" id="count" hidden></div></header>
+<section class="card slim" id="login" hidden><form><label for="code"><h2>개인 코드 넣기</h2><span class="soft">운영자가 DM으로 보낸 코드 8자리예요.</span></label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-1234" maxlength="12" required><button class="go">들어가기</button><p class="msg" role="alert"></p></form></section>
+<section class="card" id="list" hidden><div class="bar"><div><h2 id="lt"></h2><p class="soft" id="ls"></p></div><button id="out">나가기</button></div><div class="people" id="people"></div></section>
+<section id="view" hidden><div class="bar"><button id="back">목록으로</button></div><div class="sheets" id="sheets"></div></section>
+</main>
+<dialog id="ed" aria-labelledby="et"><form class="in"><h2 id="et"></h2>
+<textarea id="text" maxlength="200" aria-label="남길 말" placeholder="하고 싶은 말을 적어 주세요"></textarea>
+<div class="fonts" id="fonts" role="group" aria-label="폰트"></div>
+<div class="colors" id="colors" role="group" aria-label="글씨 색"></div>
+<p class="soft">받는 사람과 다른 렐름원에게는 익명이에요. 운영자는 누가 썼는지 확인할 수 있어요.</p>
+<div class="row"><span class="soft" id="len"></span><button type="button" id="cancel">닫기</button><button class="go" id="save">남기기</button></div></form></dialog>
+<dialog id="zoom" aria-label="글 크게 보기"><div class="in"><p class="big" id="zt"></p><div class="row"><button id="zc">닫기</button></div></div></dialog>
+<script src="firebase-config.js"></script><script src="core.js"></script>
+<script>
+let api, cfg, members = [], me = null, sent = {}, cur = null, font = 0, color = COLORS[0], base = '', wasOpen = null, busy = false;
+const isOpen = () => Date.now() >= cfg.openAt, nameOf = m => (members.find(x => x.id === m) || {}).name || '';
+const show = id => ['login', 'list', 'view'].forEach(x => $('#' + x).hidden = x !== id);
+function tick() {
+  const o = isOpen();
+  if (!o) { const s = Math.ceil((cfg.openAt - Date.now()) / 1000), d = Math.floor(s / 86400), p = n => String(n).padStart(2, '0'); $('#count').textContent = (d ? d + '일 ' : '') + p(Math.floor(s % 86400 / 3600)) + ':' + p(Math.floor(s % 3600 / 60)) + ':' + p(s % 60); }
+  $('#count').hidden = o; $('#sub').textContent = o ? '모두의 롤링페이퍼가 공개됐어요.' : kst(cfg.openAt) + '에 모두 공개돼요';
+  if (wasOpen !== null && wasOpen !== o) { if (o && $('#ed').open) { $('#ed').close(); toast('공개 시간이 되어 글쓰기가 끝났어요.'); } home(); }
+  wasOpen = o;
+}
+function home() {
+  const o = isOpen();
+  if (!me && !(o && cfg.pub)) return show('login');
+  show('list'); $('#out').hidden = !me;
+  const others = members.filter(m => m.id !== me), n = others.filter(m => sent[m.id]).length;
+  $('#lt').textContent = o ? '누구의 롤링페이퍼를 볼까요?' : nameOf(me) + '님, 누구에게 쓸까요?';
+  $('#ls').textContent = o ? '이름을 누르면 펼쳐져요.' : `${others.length}명 중 ${n}명에게 썼어요. 한 사람에게 하나씩, 공개 전까지는 고칠 수 있어요.`;
+  $('#people').replaceChildren(...(o ? members : others).map(m => { const d = !o && sent[m.id]; return el('button', { class: d ? 'done' : '', onclick: () => o ? openPaper(m) : edit(m) }, el('b', {}, m.name), el('small', {}, o ? (m.id === me ? '내 롤링페이퍼' : '펼쳐 보기') : d ? '썼어요 · 고치기' : '글 남기기')); }));
+}
+function zoom(x) { const z = $('#zt'), f = fontOf(x); z.textContent = x.text; z.style.font = cssFont(f, 32 * f.k); z.style.lineHeight = 1.4; z.style.color = x.color; $('#zoom').showModal(); }
+async function openPaper(m) {
+  if (busy) return; busy = true;
+  for (let i = 0; ; i++) {
+    try { const l = await api.lettersTo(m.id); show('view'); await showPaper($('#sheets'), m.name, l, zoom); scrollTo(0, 0); break; }
+    catch (e) { if (/permission/.test(e.code || e.message) && i < 3) { toast('곧 열려요. 잠시만요…'); await new Promise(r => setTimeout(r, 3000)); continue; } toast(errMsg(e)); break; }
+  }
+  busy = false;
+}
+function paint() {
+  const f = FONTS[font], t = $('#text'); t.style.fontFamily = `"${f.f}","Gowun Dodum",sans-serif`; t.style.fontWeight = f.w; t.style.fontSize = 26 * f.k + 'px'; t.style.color = color;
+  $('#fonts').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', i === font));
+  $('#colors').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', COLORS[i] === color)); $('#pick').value = color;
+  $('#len').textContent = `${t.value.length} / ${MAXLEN}자`;
+}
+const state = () => JSON.stringify([$('#text').value, font, color]);
+async function edit(m) {
+  if (busy) return; busy = true;
+  try {
+    const s = sent[m.id], l = s ? await api.letter(s.lid) : null;
+    if (s && !l) throw Error('글을 찾을 수 없어요');
+    cur = m; $('#text').value = l ? l.text : ''; if (l) { font = l.font; color = l.color; }
+    $('#et').textContent = m.name + '에게'; $('#save').textContent = l ? '고쳐서 저장' : '남기기'; paint(); base = state(); $('#ed').showModal(); $('#text').focus();
+  } catch (e) { toast(errMsg(e)); }
+  busy = false;
+}
+const closeEd = () => { if (state() === base || !$('#text').value.trim() || confirm('저장하지 않은 글이 있어요. 닫을까요?')) $('#ed').close(); };
+const mine = async () => { sent = {}; if (me) (await api.mySent(me)).forEach(s => sent[s.to] = s); };
+$('#ed form').onsubmit = async e => {
+  e.preventDefault(); const text = $('#text').value.trim(); if (!text) return toast('내용을 적어 주세요.');
+  $('#save').disabled = true; const to = cur;
+  try { const s = sent[to.id], id = await api.save(me, { to: to.id, text, font, color }, s && s.lid); sent[to.id] = { lid: id }; $('#ed').close(); home(); toast(to.name + '에게 남겼어요.'); }
+  catch (x) { toast(errMsg(x)); if (/permission/.test(x.code || x.message)) try { await mine(); } catch (_) {} }
+  $('#save').disabled = false;
+};
+$('#text').oninput = paint; $('#cancel').onclick = closeEd; $('#ed').oncancel = e => { e.preventDefault(); closeEd(); }; $('#zc').onclick = () => $('#zoom').close(); $('#back').onclick = home;
+$('#fonts').append(...FONTS.map((f, i) => { const b = el('button', { type: 'button', onclick: () => { font = i; paint(); } }, f.n); b.style.fontFamily = `"${f.f}"`; return b; }));
+$('#colors').append(...COLORS.map((c, i) => { const b = el('button', { type: 'button', 'aria-label': '색 ' + (i + 1), onclick: () => { color = c; paint(); } }); b.style.backgroundColor = c; return b; }), el('label', {}, el('input', { type: 'color', id: 'pick', oninput: e => { color = e.target.value.toLowerCase(); paint(); } }), '직접 고르기'));
+$('#login form').onsubmit = async e => {
+  e.preventDefault(); const b = $('#login button'), m = $('#login .msg'); b.disabled = true; m.textContent = '';
+  try { me = await api.login(normCode($('#code').value)); await mine(); $('#code').value = ''; home(); } catch (x) { m.textContent = errMsg(x); } b.disabled = false;
+};
+$('#out').onclick = async () => { await api.logout(); me = null; sent = {}; home(); };
+(async () => {
+  $('#demo').hidden = !DEMO;
+  try {
+    api = await makeApi('member'); [cfg, members] = await Promise.all([api.config(), api.members()]);
+    if (!cfg || !members.length) { $('#sub').textContent = '아직 준비 중이에요. 조금 뒤에 다시 와 주세요.'; return; }
+    $('#title').textContent = document.title = cfg.title; me = await api.me(); await mine(); tick(); home(); setInterval(tick, 1000);
+    /* 운영자가 공개 시간을 바꾸면 따라가기 */
+    addEventListener('visibilitychange', async () => { if (!document.hidden) try { cfg = await api.config() || cfg; tick(); } catch (e) {} });
+  } catch (e) { $('#sub').textContent = errMsg(e); }
+})();
+</script></body></html>
